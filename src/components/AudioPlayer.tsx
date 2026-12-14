@@ -76,9 +76,9 @@ export default function AudioPlayer() {
       />
 
       <Show when={currentStory() && currentChapter()}>
-        <div class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)]">
+        <div class="fixed bottom-0 inset-x-0 z-40 bg-lime-100/95 backdrop-blur-md border-t-2 border-lime-300 px-4 py-3 shadow-[0_-8px_28px_rgba(101,163,13,0.14)]">
           <div class="max-w-6xl mx-auto flex flex-col gap-2">
-            <div class="flex items-center gap-3 text-xs text-slate-500">
+            <div class="flex items-center gap-3 text-xs text-lime-900 font-medium">
               <span class="w-10 text-right tabular-nums">{formatTime(currentTime())}</span>
               <input
                 type="range"
@@ -86,7 +86,7 @@ export default function AudioPlayer() {
                 max={duration() || 100}
                 value={currentTime()}
                 onInput={(e) => seekTo(Number(e.currentTarget.value))}
-                class="flex-1 h-1.5 accent-blue-600 cursor-pointer bg-slate-200 rounded-lg"
+                class="flex-1 h-1.5 accent-lime-600 cursor-pointer bg-lime-300/80 rounded-lg"
               />
               <span class="w-10 tabular-nums">{formatTime(duration())}</span>
             </div>
@@ -96,13 +96,13 @@ export default function AudioPlayer() {
                 <img
                   src={currentStory()!.cover}
                   alt={currentStory()!.title}
-                  class="w-11 h-11 rounded-lg object-cover shrink-0 border border-slate-200"
+                  class="w-11 h-11 rounded-lg object-cover shrink-0 border-2 border-lime-300 shadow-sm"
                 />
                 <div class="min-w-0">
-                  <p class="text-sm font-semibold text-slate-900 truncate">
+                  <p class="text-sm font-bold text-lime-950 truncate">
                     {currentStory()!.title}
                   </p>
-                  <p class="text-xs text-slate-500 truncate">
+                  <p class="text-xs text-lime-800 truncate">
                     {currentChapter()!.title}
                   </p>
                 </div>
@@ -111,21 +111,21 @@ export default function AudioPlayer() {
               <div class="flex items-center gap-2 sm:gap-3">
                 <button
                   onClick={playPrevChapter}
-                  class="p-2 text-slate-500 hover:text-blue-600 transition cursor-pointer"
+                  class="p-2 text-lime-800 hover:bg-lime-200/80 rounded-lg transition cursor-pointer"
                   title="Chương trước"
                 >
                   <SkipBack class="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => skipBy(-15)}
-                  class="p-2 text-slate-500 hover:text-blue-600 transition hidden sm:inline-flex cursor-pointer"
+                  class="p-2 text-lime-800 hover:bg-lime-200/80 rounded-lg transition hidden sm:inline-flex cursor-pointer"
                   title="Tua lùi 15 giây"
                 >
                   <RotateCcw class="w-4 h-4" />
                 </button>
                 <button
                   onClick={togglePlay}
-                  class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-md shadow-blue-600/25 transition cursor-pointer"
+                  class="w-10 h-10 rounded-full bg-lime-600 hover:bg-lime-700 text-white flex items-center justify-center shadow-md shadow-lime-600/30 transition cursor-pointer"
                   title={isPlaying() ? 'Tạm dừng' : 'Phát'}
                 >
                   <Show when={isPlaying()} fallback={<Play class="w-5 h-5 ml-0.5" />}>
@@ -134,14 +134,14 @@ export default function AudioPlayer() {
                 </button>
                 <button
                   onClick={() => skipBy(15)}
-                  class="p-2 text-slate-500 hover:text-blue-600 transition hidden sm:inline-flex cursor-pointer"
+                  class="p-2 text-lime-800 hover:bg-lime-200/80 rounded-lg transition hidden sm:inline-flex cursor-pointer"
                   title="Tua tới 15 giây"
                 >
                   <RotateCw class="w-4 h-4" />
                 </button>
                 <button
                   onClick={playNextChapter}
-                  class="p-2 text-slate-500 hover:text-blue-600 transition cursor-pointer"
+                  class="p-2 text-lime-800 hover:bg-lime-200/80 rounded-lg transition cursor-pointer"
                   title="Chương sau"
                 >
                   <SkipForward class="w-4 h-4" />
@@ -151,17 +151,17 @@ export default function AudioPlayer() {
               <div class="flex items-center gap-2">
                 <button
                   onClick={cycleSpeed}
-                  class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-xs font-semibold text-slate-700 transition cursor-pointer"
+                  class="px-2.5 py-1 rounded-lg bg-white border border-lime-300 hover:bg-lime-200/60 text-xs font-semibold text-lime-900 transition cursor-pointer"
                   title="Tốc độ phát"
                 >
                   {playbackRate()}x
                 </button>
                 <button
                   onClick={cycleSleepTimer}
-                  class={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition cursor-pointer ${
+                  class={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                     sleepTimerMinutes()
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                      ? 'bg-lime-600 text-white shadow-sm'
+                      : 'bg-white border border-lime-300 hover:bg-lime-200/60 text-lime-900'
                   }`}
                   title="Hẹn giờ tắt"
                 >

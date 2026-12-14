@@ -70,21 +70,21 @@ export default function AuthModal(props: Props) {
   return (
     <Show when={props.open}>
       <div
-        class="fixed inset-0 z-50 bg-blue-950/45 backdrop-blur-sm flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-lime-950/40 backdrop-blur-sm flex items-center justify-center p-4"
         onClick={props.onClose}
       >
         <div
-          class="bg-white border border-blue-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative"
+          class="bg-white border border-lime-300 rounded-2xl max-w-md w-full p-6 shadow-2xl relative"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             onClick={props.onClose}
-            class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+            class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-lime-100 hover:text-lime-800 cursor-pointer"
           >
             <X class="w-5 h-5" />
           </button>
 
-          <h2 class="text-xl font-bold text-slate-900">
+          <h2 class="text-xl font-bold text-lime-950">
             {mode() === 'login' ? 'Đăng nhập Mặc Hà Audio' : 'Tạo tài khoản mới'}
           </h2>
           <p class="text-sm text-slate-500 mt-1">
@@ -94,7 +94,7 @@ export default function AuthModal(props: Props) {
           <button
             type="button"
             onClick={handleGoogle}
-            class="mt-5 w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-blue-50/60 text-sm font-medium text-slate-700 transition cursor-pointer shadow-sm"
+            class="mt-5 w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-lime-300 bg-white hover:bg-lime-50 text-sm font-medium text-slate-700 transition cursor-pointer shadow-sm"
           >
             <svg class="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -138,7 +138,7 @@ export default function AuthModal(props: Props) {
                     value={fullName()}
                     onInput={(e) => setFullName(e.currentTarget.value)}
                     placeholder="Nhập tên của bạn"
-                    class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    class="w-full pl-9 pr-3 py-2 rounded-xl bg-lime-50/50 border border-lime-200 text-sm text-slate-900 focus:outline-none focus:border-lime-500 focus:bg-white"
                   />
                 </div>
               </div>
@@ -154,7 +154,7 @@ export default function AuthModal(props: Props) {
                   value={email()}
                   onInput={(e) => setEmail(e.currentTarget.value)}
                   placeholder="Nhập địa chỉ email"
-                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-lime-50/50 border border-lime-200 text-sm text-slate-900 focus:outline-none focus:border-lime-500 focus:bg-white"
                 />
               </div>
             </div>
@@ -170,7 +170,7 @@ export default function AuthModal(props: Props) {
                   value={password()}
                   onInput={(e) => setPassword(e.currentTarget.value)}
                   placeholder="Tối thiểu 6 ký tự"
-                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-lime-50/50 border border-lime-200 text-sm text-slate-900 focus:outline-none focus:border-lime-500 focus:bg-white"
                 />
               </div>
             </div>
@@ -184,7 +184,7 @@ export default function AuthModal(props: Props) {
             <button
               type="submit"
               disabled={loading()}
-              class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+              class="w-full py-2.5 rounded-xl bg-lime-600 hover:bg-lime-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
             >
               {loading()
                 ? 'Đang xử lý...'
@@ -202,7 +202,7 @@ export default function AuthModal(props: Props) {
                 setMode(mode() === 'login' ? 'register' : 'login');
                 setError('');
               }}
-              class="text-blue-600 font-semibold hover:underline cursor-pointer"
+              class="text-lime-700 font-semibold hover:underline cursor-pointer"
             >
               {mode() === 'login' ? 'Đăng ký ngay' : 'Đăng nhập'}
             </button>
