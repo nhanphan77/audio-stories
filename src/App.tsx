@@ -1,4 +1,4 @@
-import { createSignal, createMemo, For, Show, onMount } from 'solid-js';
+import { createSignal, createMemo, For, Show, onMount, onCleanup } from 'solid-js';
 import {
   Search,
   Headphones,
@@ -7,6 +7,12 @@ import {
   History,
   LogOut,
   User as UserIcon,
+  Star,
+  Flame,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  Info,
   Sparkles,
 } from 'lucide-solid';
 import { STORIES, GENRES, Story } from './data/stories';
@@ -20,26 +26,44 @@ import HistoryModal from './components/HistoryModal';
 export default function App() {
   const [search, setSearch] = createSignal('');
   const [selectedGenre, setSelectedGenre] = createSignal('Tất cả');
+  const [statusFilter, setStatusFilter] = createSignal<'Tất cả' | 'Full' | 'Đang ra'>('Tất cả');
+  const [rankTab, setRankTab] = createSignal<'Ngày' | 'Tuần' | 'Tháng'>('Ngày');
   const [activeStory, setActiveStory] = createSignal<Story | null>(null);
   const [authOpen, setAuthOpen] = createSignal(false);
   const [historyOpen, setHistoryOpen] = createSignal(false);
 
+  const featuredStories = STORIES.filter((s) => s.featured);
+  const [heroIndex, setHeroIndex] = createSignal(0);
+
   onMount(() => {
     initAuth();
+    const timer = window.setInterval(() => {
+      setHeroIndex((i) => (i + 1) % featuredStories.length);
+    }, 6500);
+    onCleanup(() => window.clearInterval(timer));
   });
+
+  const currentHero = () => featuredStories[heroIndex()] || STORIES[0];
 
   const filteredStories = createMemo(() => {
     const q = search().trim().toLowerCase();
     return STORIES.filter((story) => {
-      const matchGenre =
-        selectedGenre() === 'Tất cả' || story.genre === selectedGenre();
+      const matchGenre = selectedGenre() === 'Tất cả' || story.genre === selectedGenre();
+      const matchStatus = statusFilter() === 'Tất cả' || story.status === statusFilter();
       const matchQuery =
         !q ||
         story.title.toLowerCase().includes(q) ||
         story.author.toLowerCase().includes(q) ||
         story.narrator.toLowerCase().includes(q);
-      return matchGenre && matchQuery;
+      return matchGenre && matchStatus && matchQuery;
     });
+  });
+
+  const rankedStories = createMemo(() => {
+    const list = [...STORIES];
+    if (rankTab() === 'Tuần') return list.sort((a, b) => b.rating - a.rating);
+    if (rankTab() === 'Tháng') return list.reverse();
+    return list;
   });
 
   const continueListening = createMemo(() => {
@@ -58,36 +82,48 @@ export default function App() {
   });
 
   return (
-    <div class="min-h-screen bg-gradient-to-b from-lime-100/80 via-lime-50 to-green-50/70 text-slate-900 pb-32">
-      {/* Header xanh nõn chuối nhạt */}
-      <header class="sticky top-0 z-30 bg-gradient-to-r from-lime-300 via-lime-200 to-green-200 text-lime-950 border-b border-lime-300/80 shadow-sm">
-        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-lime-600 flex items-center justify-center shadow-sm">
+    <div class="min-h-screen bg-gradient-to-b from-lime-100/75 via-lime-50 to-green-50/70 text-slate-900 pb-36">
+      {/* Navbar kính mờ kiểu web Anime */}
+      <header class="sticky top-0 z-30 bg-lime-200/80 backdrop-blur-xl border-b border-lime-300/80 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <button
+            onClick={() => {
+              setSelectedGenre('Tất cả');
+              setStatusFilter('Tất cả');
+              setSearch('');
+            }}
+            class="flex items-center gap-2.5 cursor-pointer group"
+          >
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-lime-500 to-green-600 flex items-center justify-center shadow-md shadow-lime-600/25 group-hover:scale-105 transition">
               <Headphones class="w-5 h-5 text-white" />
             </div>
-            <div>
-              <h1 class="text-lg font-bold tracking-tight text-lime-950">Mặc Hà Audio</h1>
-              <p class="text-[11px] text-lime-800 leading-none">Nghe truyện hay mỗi ngày</p>
+            <div class="text-left">
+              <h1 class="text-lg font-extrabold tracking-tight text-lime-950 leading-none">
+                Mặc Hà <span class="text-lime-700">Audio</span>
+              </h1>
+              <p class="text-[11px] font-medium text-lime-800/80 mt-0.5">
+                Thế giới truyện nói đặc sắc
+              </p>
             </div>
-          </div>
+          </button>
 
-          <div class="relative flex-1 min-w-[200px] max-w-sm order-3 sm:order-2 w-full sm:w-auto">
+          {/* Thanh tìm kiếm bo tròn */}
+          <div class="relative flex-1 min-w-[200px] max-w-md order-3 sm:order-2 w-full sm:w-auto">
             <Search class="w-4 h-4 text-lime-700 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search()}
               onInput={(e) => setSearch(e.currentTarget.value)}
               placeholder="Tìm tên truyện, tác giả, giọng đọc..."
-              class="w-full pl-10 pr-4 py-2 rounded-xl bg-white/95 border border-lime-400/70 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-lime-500/50 transition shadow-sm"
+              class="w-full pl-10 pr-4 py-2 rounded-full bg-white/90 border border-lime-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-lime-500/50 transition shadow-inner"
             />
           </div>
 
+          {/* Hành động người dùng */}
           <div class="flex items-center gap-2 order-2 sm:order-3">
             <button
               onClick={() => setHistoryOpen(true)}
-              class="px-3 py-2 rounded-xl bg-white/75 hover:bg-white border border-lime-400/60 text-lime-950 text-sm font-medium flex items-center gap-1.5 transition cursor-pointer"
-              title="Lịch sử đã nghe"
+              class="px-3.5 py-2 rounded-full bg-white/80 hover:bg-white border border-lime-300 text-lime-950 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
             >
               <History class="w-4 h-4 text-lime-700" />
               <span class="hidden md:inline">Lịch sử</span>
@@ -98,7 +134,7 @@ export default function App() {
               fallback={
                 <button
                   onClick={() => setAuthOpen(true)}
-                  class="px-3.5 py-2 rounded-xl bg-lime-600 hover:bg-lime-700 text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  class="px-4 py-2 rounded-full bg-gradient-to-r from-lime-600 to-green-600 hover:from-lime-700 hover:to-green-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-md shadow-lime-600/25 transition cursor-pointer"
                 >
                   <UserIcon class="w-4 h-4" />
                   <span>Đăng nhập</span>
@@ -106,16 +142,16 @@ export default function App() {
               }
             >
               {(u) => (
-                <div class="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-xl bg-white/80 border border-lime-400/70">
-                  <span class="text-xs font-semibold text-lime-950 max-w-[120px] truncate">
+                <div class="flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-full bg-white/90 border border-lime-300 shadow-xs">
+                  <span class="text-xs font-bold text-lime-950 max-w-[110px] truncate">
                     {u().displayName || u().email}
                   </span>
                   <button
                     onClick={() => signOut()}
-                    class="p-1.5 rounded-lg text-lime-800 hover:bg-lime-200/70 transition cursor-pointer"
+                    class="p-1.5 rounded-full text-lime-800 hover:bg-lime-200/80 transition cursor-pointer"
                     title="Đăng xuất"
                   >
-                    <LogOut class="w-4 h-4" />
+                    <LogOut class="w-3.5 h-3.5" />
                   </button>
                 </div>
               )}
@@ -124,45 +160,128 @@ export default function App() {
         </div>
       </header>
 
-      <main class="max-w-6xl mx-auto px-4 pt-6 space-y-7">
-        {/* Banner giới thiệu */}
-        <section class="rounded-2xl bg-gradient-to-r from-lime-300/90 via-lime-200 to-green-200/90 border border-lime-300 p-5 sm:p-6 text-lime-950 shadow-md shadow-lime-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 text-lime-900 text-xs font-semibold mb-2">
-              <Sparkles class="w-3.5 h-3.5 text-lime-700" /> Mặc Hà Audio • Nghe miễn phí
-            </span>
-            <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-lime-950">
-              Thư viện Truyện Audio chọn lọc
-            </h2>
-            <p class="text-sm text-lime-900/80 mt-1">
-              Hẹn giờ tắt trước khi ngủ, chỉnh tốc độ đọc và tự động lưu chương đang nghe.
-            </p>
-          </div>
-          <button
-            onClick={() => {
-              if (STORIES[0]) setActiveStory(STORIES[0]);
-            }}
-            class="px-4 py-2.5 rounded-xl bg-lime-600 text-white hover:bg-lime-700 font-semibold text-sm flex items-center gap-2 shadow-sm transition shrink-0 cursor-pointer"
-          >
-            <Play class="w-4 h-4 fill-white" /> Nghe ngay
-          </button>
-        </section>
+      <main class="max-w-7xl mx-auto px-4 pt-5 space-y-8">
+        {/* HERO SPOTLIGHT CAROUSEL (Phong cách Anime) */}
+        <Show when={!search().trim() && selectedGenre() === 'Tất cả'}>
+          <section class="relative rounded-3xl overflow-hidden border border-lime-300/90 shadow-xl shadow-lime-900/10 bg-lime-950 min-h-[320px] sm:min-h-[370px] flex items-center">
+            {/* Ảnh nền mờ điện ảnh */}
+            <img
+              src={currentHero().cover}
+              alt=""
+              class="absolute inset-0 w-full h-full object-cover scale-110 blur-md opacity-45 transition-all duration-700"
+            />
+            <div class="absolute inset-0 bg-gradient-to-r from-lime-950/95 via-lime-950/75 to-lime-900/35" />
 
-        {/* Mục Tiếp tục nghe */}
+            <div class="relative z-10 w-full p-6 sm:p-9 flex flex-col md:flex-row items-center gap-6 md:gap-9">
+              {/* Poster sắc nét */}
+              <div
+                onClick={() => setActiveStory(currentHero())}
+                class="w-36 sm:w-44 aspect-[3/4] rounded-2xl overflow-hidden shrink-0 border-2 border-lime-300/70 shadow-2xl shadow-black/50 cursor-pointer group relative"
+              >
+                <img
+                  src={currentHero().cover}
+                  alt={currentHero().title}
+                  class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                />
+                <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                  <div class="w-12 h-12 rounded-full bg-lime-400 text-lime-950 flex items-center justify-center shadow-lg">
+                    <Play class="w-6 h-6 fill-lime-950 ml-0.5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Thông tin truyện đề cử */}
+              <div class="flex-1 text-center md:text-left text-white">
+                <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-3">
+                  <span class="px-3 py-1 rounded-full bg-lime-400 text-lime-950 text-xs font-extrabold tracking-wide flex items-center gap-1 shadow-sm">
+                    <Sparkles class="w-3.5 h-3.5" /> #{heroIndex() + 1} ĐỀ CỬ HÔM NAY
+                  </span>
+                  <span class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-lime-200 text-xs font-semibold">
+                    {currentHero().genre}
+                  </span>
+                  <span class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-amber-300 text-xs font-bold flex items-center gap-1">
+                    <Star class="w-3.5 h-3.5 fill-amber-300" /> {currentHero().rating}
+                  </span>
+                  <span class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white/90 text-xs font-medium">
+                    {currentHero().year} • {currentHero().chapters.length} chương
+                  </span>
+                </div>
+
+                <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight drop-shadow-sm">
+                  {currentHero().title}
+                </h2>
+                <p class="text-xs sm:text-sm text-lime-200 font-medium mt-1.5">
+                  Tác giả: {currentHero().author} • Giọng đọc: {currentHero().narrator}
+                </p>
+                <p class="text-sm text-slate-200/90 mt-3 max-w-2xl line-clamp-2 sm:line-clamp-3 leading-relaxed">
+                  {currentHero().description}
+                </p>
+
+                <div class="mt-5 flex flex-wrap items-center justify-center md:justify-start gap-3">
+                  <button
+                    onClick={() => playChapter(currentHero(), currentHero().chapters[0])}
+                    class="px-6 py-2.5 rounded-full bg-lime-400 hover:bg-lime-300 text-lime-950 font-extrabold text-sm flex items-center gap-2 shadow-lg shadow-lime-400/25 transition cursor-pointer"
+                  >
+                    <Play class="w-4 h-4 fill-lime-950" /> Nghe ngay
+                  </button>
+                  <button
+                    onClick={() => setActiveStory(currentHero())}
+                    class="px-5 py-2.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white font-semibold text-sm flex items-center gap-1.5 border border-white/20 transition cursor-pointer"
+                  >
+                    <Info class="w-4 h-4" /> Danh sách chương
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Điều hướng slide */}
+            <div class="absolute bottom-4 right-5 z-20 flex items-center gap-2">
+              <div class="flex items-center gap-1.5 mr-2">
+                <For each={featuredStories}>
+                  {(_, idx) => (
+                    <button
+                      onClick={() => setHeroIndex(idx())}
+                      class={`h-2 rounded-full transition-all cursor-pointer ${
+                        heroIndex() === idx() ? 'w-7 bg-lime-400' : 'w-2 bg-white/40 hover:bg-white/70'
+                      }`}
+                    />
+                  )}
+                </For>
+              </div>
+              <button
+                onClick={() =>
+                  setHeroIndex((i) => (i - 1 + featuredStories.length) % featuredStories.length)
+                }
+                class="w-8 h-8 rounded-full bg-black/40 hover:bg-lime-400 hover:text-lime-950 text-white flex items-center justify-center backdrop-blur-sm transition cursor-pointer"
+              >
+                <ChevronLeft class="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setHeroIndex((i) => (i + 1) % featuredStories.length)}
+                class="w-8 h-8 rounded-full bg-black/40 hover:bg-lime-400 hover:text-lime-950 text-white flex items-center justify-center backdrop-blur-sm transition cursor-pointer"
+              >
+                <ChevronRight class="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        </Show>
+
+        {/* TIẾP TỤC NGHE */}
         <Show when={continueListening().length > 0}>
-          <section class="bg-lime-200/50 border border-lime-300/80 rounded-2xl p-4 sm:p-5">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-base font-bold text-lime-950 flex items-center gap-2">
-                <Clock class="w-4 h-4 text-lime-700" /> Tiếp tục nghe
+          <section>
+            <div class="flex items-center justify-between mb-3.5">
+              <h2 class="text-lg font-extrabold text-lime-950 flex items-center gap-2">
+                <span class="w-1.5 h-6 rounded-full bg-lime-600 inline-block" />
+                <Clock class="w-5 h-5 text-lime-700" /> Tiếp Tục Nghe
               </h2>
               <button
                 onClick={() => setHistoryOpen(true)}
-                class="text-xs font-semibold text-lime-800 hover:underline cursor-pointer"
+                class="text-xs font-bold text-lime-800 hover:text-lime-600 cursor-pointer"
               >
-                Xem tất cả
+                Xem toàn bộ →
               </button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <For each={continueListening().slice(0, 3)}>
                 {(item) => {
                   const percent = () =>
@@ -172,27 +291,34 @@ export default function App() {
                   return (
                     <button
                       onClick={() => playChapter(item.story, item.chapter, item.prog.time)}
-                      class="flex items-center gap-3 p-3 rounded-xl bg-white/95 border border-lime-200 hover:border-lime-500 hover:shadow-md hover:shadow-lime-500/10 transition text-left cursor-pointer"
+                      class="group flex items-center gap-3.5 p-3 rounded-2xl bg-white/90 border border-lime-200 hover:border-lime-500 hover:shadow-lg hover:shadow-lime-500/10 transition text-left cursor-pointer"
                     >
-                      <img
-                        src={item.story.cover}
-                        alt={item.story.title}
-                        class="w-14 h-14 rounded-lg object-cover shrink-0 border border-lime-200"
-                      />
-                      <div class="min-w-0 flex-1">
-                        <p class="text-sm font-semibold text-slate-900 truncate">
-                          {item.story.title}
-                        </p>
-                        <p class="text-xs text-lime-800 truncate mt-0.5">{item.chapter.title}</p>
-                        <div class="w-full h-1.5 bg-lime-100 rounded-full overflow-hidden mt-2">
-                          <div
-                            class="h-full bg-lime-600 rounded-full"
-                            style={{ width: `${percent()}%` }}
-                          />
+                      <div class="relative w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                        <img
+                          src={item.story.cover}
+                          alt={item.story.title}
+                          class="w-full h-full object-cover group-hover:scale-110 transition duration-300"
+                        />
+                        <div class="absolute inset-0 bg-black/30 flex items-center justify-center">
+                          <Play class="w-5 h-5 text-white fill-white ml-0.5" />
                         </div>
                       </div>
-                      <div class="w-8 h-8 rounded-full bg-lime-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                        <Play class="w-4 h-4 ml-0.5" />
+                      <div class="min-w-0 flex-1">
+                        <p class="text-sm font-bold text-slate-900 truncate group-hover:text-lime-700 transition">
+                          {item.story.title}
+                        </p>
+                        <p class="text-xs font-medium text-lime-700 truncate mt-0.5">
+                          {item.chapter.title}
+                        </p>
+                        <div class="flex items-center gap-2 mt-2">
+                          <div class="flex-1 h-1.5 bg-lime-100 rounded-full overflow-hidden">
+                            <div
+                              class="h-full bg-gradient-to-r from-lime-500 to-green-600 rounded-full"
+                              style={{ width: `${percent()}%` }}
+                            />
+                          </div>
+                          <span class="text-[11px] font-bold text-lime-800">{percent()}%</span>
+                        </div>
                       </div>
                     </button>
                   );
@@ -202,65 +328,225 @@ export default function App() {
           </section>
         </Show>
 
-        {/* Bộ lọc thể loại */}
-        <section>
-          <div class="flex items-center gap-2 overflow-x-auto pb-2">
-            <For each={GENRES}>
-              {(genre) => (
-                <button
-                  onClick={() => setSelectedGenre(genre)}
-                  class={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
-                    selectedGenre() === genre
-                      ? 'bg-lime-600 text-white shadow-sm'
-                      : 'bg-white/90 text-lime-900 border border-lime-300/80 hover:bg-lime-200/70 hover:border-lime-400'
-                  }`}
-                >
-                  {genre}
-                </button>
-              )}
-            </For>
-          </div>
-        </section>
+        {/* BỐ CỤC 2 CỘT CHUẨN WEB ANIME */}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          {/* CỘT TRÁI (8 cột): Bộ lọc + Lưới truyện */}
+          <div class="lg:col-span-8 space-y-5">
+            {/* Tiêu đề & Lọc trạng thái */}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-lg font-extrabold text-lime-950 flex items-center gap-2">
+                <span class="w-1.5 h-6 rounded-full bg-lime-600 inline-block" />
+                <Flame class="w-5 h-5 text-lime-600" /> Truyện Mới Cập Nhật
+              </h2>
 
-        {/* Danh sách truyện */}
-        <section>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            <For each={filteredStories()}>
-              {(story) => (
-                <div
-                  onClick={() => setActiveStory(story)}
-                  class="group bg-white/95 border border-lime-200/90 rounded-2xl overflow-hidden hover:border-lime-500 hover:shadow-lg hover:shadow-lime-500/15 hover:-translate-y-0.5 transition cursor-pointer flex flex-col"
-                >
-                  <div class="relative aspect-[3/4] overflow-hidden bg-lime-100">
-                    <img
-                      src={story.cover}
-                      alt={story.title}
-                      loading="lazy"
-                      class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                    <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 text-[11px] font-semibold rounded-md bg-lime-600/95 text-white shadow-sm">
-                      {story.status}
-                    </span>
-                    <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-lime-950/75 text-white flex items-center gap-1 backdrop-blur-sm">
-                      <Headphones class="w-3 h-3 text-lime-300" /> {story.views}
-                    </span>
-                  </div>
-                  <div class="p-3.5 flex-1 flex flex-col bg-gradient-to-b from-white to-lime-50/60">
-                    <span class="text-[11px] font-bold text-lime-700 uppercase tracking-wide">
-                      {story.genre}
-                    </span>
-                    <h3 class="text-sm font-bold text-slate-900 mt-0.5 line-clamp-2 group-hover:text-lime-700 transition">
-                      {story.title}
-                    </h3>
-                    <p class="text-xs text-slate-500 mt-auto pt-2 truncate">
-                      {story.narrator} • {story.chapters.length} chương
-                    </p>
-                  </div>
+              <div class="flex items-center gap-1 p-1 rounded-full bg-lime-200/70 border border-lime-300/70">
+                <For each={['Tất cả', 'Full', 'Đang ra'] as const}>
+                  {(st) => (
+                    <button
+                      onClick={() => setStatusFilter(st)}
+                      class={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                        statusFilter() === st
+                          ? 'bg-lime-600 text-white shadow-sm'
+                          : 'text-lime-900 hover:bg-white/60'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
+
+            {/* Thanh thể loại cuộn ngang */}
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <For each={GENRES}>
+                {(genre) => (
+                  <button
+                    onClick={() => setSelectedGenre(genre)}
+                    class={`px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+                      selectedGenre() === genre
+                        ? 'bg-lime-600 text-white shadow-md shadow-lime-600/25'
+                        : 'bg-white/90 text-lime-900 border border-lime-200 hover:bg-lime-200/70 hover:border-lime-400'
+                    }`}
+                  >
+                    {genre}
+                  </button>
+                )}
+              </For>
+            </div>
+
+            {/* Lưới thẻ truyện kiểu Anime */}
+            <Show
+              when={filteredStories().length > 0}
+              fallback={
+                <div class="py-16 text-center rounded-2xl bg-white/80 border border-lime-200 text-slate-500 text-sm">
+                  Không tìm thấy truyện phù hợp với bộ lọc hiện tại.
                 </div>
-              )}
-            </For>
+              }
+            >
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5">
+                <For each={filteredStories()}>
+                  {(story) => (
+                    <div
+                      onClick={() => setActiveStory(story)}
+                      class="group bg-white rounded-2xl overflow-hidden border border-lime-200/90 hover:border-lime-500 hover:shadow-xl hover:shadow-lime-600/15 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
+                    >
+                      <div class="relative aspect-[3/4] overflow-hidden bg-lime-100">
+                        <img
+                          src={story.cover}
+                          alt={story.title}
+                          loading="lazy"
+                          class="w-full h-full object-cover group-hover:scale-110 transition duration-500"
+                        />
+                        {/* Lớp phủ tối phía dưới ảnh */}
+                        <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+
+                        {/* Nút Play hiện ra khi hover */}
+                        <div class="absolute inset-0 bg-lime-950/35 opacity-0 group-hover:opacity-100 transition duration-300 flex items-center justify-center">
+                          <div class="w-12 h-12 rounded-full bg-lime-400 text-lime-950 flex items-center justify-center shadow-xl scale-90 group-hover:scale-100 transition">
+                            <Play class="w-5 h-5 fill-lime-950 ml-0.5" />
+                          </div>
+                        </div>
+
+                        {/* Badge Trạng thái & Số chương kiểu tập Anime */}
+                        <div class="absolute top-2.5 left-2.5 flex flex-col gap-1">
+                          <span
+                            class={`px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-md shadow-sm ${
+                              story.status === 'Full'
+                                ? 'bg-lime-500 text-lime-950'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            {story.status} • {story.chapters.length} tập
+                          </span>
+                        </div>
+
+                        {/* Điểm sao & Lượt nghe */}
+                        <div class="absolute bottom-2 inset-x-2.5 flex items-center justify-between text-[11px] font-bold text-white">
+                          <span class="flex items-center gap-1 text-amber-300">
+                            <Star class="w-3 h-3 fill-amber-300" /> {story.rating}
+                          </span>
+                          <span class="flex items-center gap-1 text-lime-200">
+                            <Headphones class="w-3 h-3" /> {story.views}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="p-3.5 flex-1 flex flex-col">
+                        <span class="text-[10px] font-extrabold text-lime-700 uppercase tracking-wider">
+                          {story.genre}
+                        </span>
+                        <h3 class="text-sm font-bold text-slate-900 mt-1 line-clamp-2 group-hover:text-lime-700 transition leading-snug">
+                          {story.title}
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-auto pt-2 truncate">
+                          {story.narrator}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
           </div>
-        </section>
+
+          {/* CỘT PHẢI (4 cột): Bảng Xếp Hạng kiểu Web Anime */}
+          <aside class="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+            <div class="bg-white/90 backdrop-blur-sm border border-lime-200/90 rounded-3xl p-5 shadow-md shadow-lime-900/5">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <h2 class="text-base font-extrabold text-lime-950 flex items-center gap-1.5">
+                  <TrendingUp class="w-5 h-5 text-lime-600" /> Bảng Xếp Hạng
+                </h2>
+                <div class="flex items-center gap-1 bg-lime-100 p-1 rounded-xl">
+                  <For each={['Ngày', 'Tuần', 'Tháng'] as const}>
+                    {(tab) => (
+                      <button
+                        onClick={() => setRankTab(tab)}
+                        class={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          rankTab() === tab
+                            ? 'bg-lime-600 text-white shadow-xs'
+                            : 'text-lime-900 hover:bg-lime-200/60'
+                        }`}
+                      >
+                        {tab}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                <For each={rankedStories().slice(0, 5)}>
+                  {(story, idx) => {
+                    const rank = idx() + 1;
+                    const rankBadgeClass =
+                      rank === 1
+                        ? 'bg-amber-400 text-amber-950 shadow-amber-400/40'
+                        : rank === 2
+                          ? 'bg-slate-300 text-slate-900'
+                          : rank === 3
+                            ? 'bg-orange-300 text-orange-950'
+                            : 'bg-lime-100 text-lime-800';
+                    return (
+                      <button
+                        onClick={() => setActiveStory(story)}
+                        class="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-lime-100/70 transition text-left cursor-pointer group"
+                      >
+                        <div
+                          class={`w-8 h-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 shadow-sm ${rankBadgeClass}`}
+                        >
+                          {rank < 10 ? `0${rank}` : rank}
+                        </div>
+                        <img
+                          src={story.cover}
+                          alt={story.title}
+                          class="w-12 h-16 rounded-xl object-cover shrink-0 border border-lime-200 group-hover:scale-105 transition"
+                        />
+                        <div class="min-w-0 flex-1">
+                          <p class="text-sm font-bold text-slate-900 truncate group-hover:text-lime-700 transition">
+                            {story.title}
+                          </p>
+                          <p class="text-xs text-slate-500 truncate mt-0.5">
+                            {story.genre} • {story.narrator}
+                          </p>
+                          <div class="flex items-center gap-3 mt-1 text-[11px] font-semibold">
+                            <span class="text-lime-700 flex items-center gap-1">
+                              <Headphones class="w-3 h-3" /> {story.views}
+                            </span>
+                            <span class="text-amber-600 flex items-center gap-0.5">
+                              <Star class="w-3 h-3 fill-amber-400 text-amber-400" /> {story.rating}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  }}
+                </For>
+              </div>
+            </div>
+
+            {/* Hộp Thể loại nổi bật */}
+            <div class="bg-gradient-to-br from-lime-200/70 to-green-100/70 border border-lime-300/80 rounded-3xl p-5">
+              <h3 class="text-sm font-extrabold text-lime-950 mb-3">Khám Phá Thể Loại</h3>
+              <div class="flex flex-wrap gap-2">
+                <For each={GENRES.filter((g) => g !== 'Tất cả')}>
+                  {(g) => (
+                    <button
+                      onClick={() => setSelectedGenre(g)}
+                      class={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        selectedGenre() === g
+                          ? 'bg-lime-600 text-white shadow-sm'
+                          : 'bg-white/85 text-lime-900 hover:bg-white border border-lime-200'
+                      }`}
+                    >
+                      # {g}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
+          </aside>
+        </div>
       </main>
 
       <StoryModal story={activeStory()} onClose={() => setActiveStory(null)} />
