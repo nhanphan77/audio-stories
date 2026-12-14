@@ -8,4 +8,30 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  .text-hologram {
+    background: linear-gradient(
+      115deg,
+      #0284c7 0%,
+      #7c3aed 25%,
+      #db2777 50%,
+      #059669 75%,
+      #0284c7 100%
+    );
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: holo-shift 4s linear infinite;
+    filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.75));
+  }
+}
+
+@keyframes holo-shift {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 220% center;
+  }
 }

@@ -98,8 +98,8 @@ export default function App() {
               <Headphones class="w-5 h-5 text-white" />
             </div>
             <div class="text-left">
-              <h1 class="text-lg font-extrabold tracking-tight text-lime-950 leading-none">
-                Mặc Hà <span class="text-lime-700">Audio</span>
+              <h1 class="text-lg sm:text-xl font-black tracking-tight text-hologram leading-none">
+                Mặc Hà Audio
               </h1>
               <p class="text-[11px] font-medium text-lime-800/80 mt-0.5">
                 Thế giới truyện nói đặc sắc
