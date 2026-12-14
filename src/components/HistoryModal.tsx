@@ -39,22 +39,22 @@ export default function HistoryModal(props: Props) {
   return (
     <Show when={props.open}>
       <div
-        class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-blue-950/45 backdrop-blur-sm flex items-center justify-center p-4"
         onClick={props.onClose}
       >
         <div
-          class="bg-white border border-slate-200 rounded-2xl max-w-xl w-full max-h-[82vh] flex flex-col overflow-hidden shadow-2xl"
+          class="bg-white border border-blue-200 rounded-2xl max-w-xl w-full max-h-[82vh] flex flex-col overflow-hidden shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div class="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between">
+          <div class="p-4 sm:p-5 border-b border-blue-100 bg-blue-50/70 flex items-center justify-between">
             <div>
-              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <h2 class="text-lg font-bold text-blue-950 flex items-center gap-2">
                 <History class="w-5 h-5 text-blue-600" /> Lịch sử đã nghe
               </h2>
-              <p class="text-xs text-slate-500 mt-0.5">
+              <p class="text-xs text-slate-600 mt-0.5">
                 {user()
-                  ? `Đang đồng bộ với tài khoản ${user()!.email}`
-                  : 'Đang lưu cục bộ trên trình duyệt (đăng nhập để đồng bộ)'}
+                  ? `Tài khoản: ${user()!.displayName || user()!.email}`
+                  : 'Đăng nhập để giữ lịch sử nghe trên mọi thiết bị của bạn.'}
               </p>
             </div>
             <div class="flex items-center gap-2">
@@ -68,14 +68,14 @@ export default function HistoryModal(props: Props) {
               </Show>
               <button
                 onClick={props.onClose}
-                class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                class="p-1.5 rounded-lg text-slate-400 hover:bg-blue-100 hover:text-blue-700 cursor-pointer"
               >
                 <X class="w-5 h-5" />
               </button>
             </div>
           </div>
 
-          <div class="p-4 overflow-y-auto flex-1 space-y-2.5">
+          <div class="p-4 overflow-y-auto flex-1 space-y-2.5 bg-blue-50/30">
             <Show
               when={items().length > 0}
               fallback={
@@ -91,7 +91,7 @@ export default function HistoryModal(props: Props) {
                       ? Math.min(100, Math.round((item.prog.time / item.prog.duration) * 100))
                       : 0;
                   return (
-                    <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-blue-300 transition">
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white border border-blue-100 hover:border-blue-400 transition shadow-sm">
                       <img
                         src={item.story.cover}
                         alt={item.story.title}
@@ -101,9 +101,9 @@ export default function HistoryModal(props: Props) {
                         <p class="text-sm font-semibold text-slate-900 truncate">
                           {item.story.title}
                         </p>
-                        <p class="text-xs text-slate-600 truncate">{item.chapter.title}</p>
+                        <p class="text-xs text-blue-700 truncate">{item.chapter.title}</p>
                         <div class="flex items-center gap-2 mt-1.5">
-                          <div class="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div class="flex-1 h-1.5 bg-blue-100 rounded-full overflow-hidden">
                             <div
                               class="h-full bg-blue-600 rounded-full"
                               style={{ width: `${percent()}%` }}

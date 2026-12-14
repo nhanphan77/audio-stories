@@ -14,6 +14,8 @@ import { setActiveUserId, loadCloudHistory } from './playerStore';
 const [user, setUser] = createSignal<User | null>(null);
 const [authLoading, setAuthLoading] = createSignal(true);
 
+const SERVICE_UNAVAILABLE_MSG = 'Hệ thống đăng nhập đang tạm bảo trì. Vui lòng thử lại sau.';
+
 export function initAuth() {
   if (!auth) {
     setAuthLoading(false);
@@ -29,17 +31,17 @@ export function initAuth() {
 }
 
 export async function signInWithGoogle() {
-  if (!auth) throw new Error('Chưa cấu hình Firebase.');
+  if (!auth) throw new Error(SERVICE_UNAVAILABLE_MSG);
   await signInWithPopup(auth, googleProvider);
 }
 
 export async function signInWithEmail(email: string, password: string) {
-  if (!auth) throw new Error('Chưa cấu hình Firebase.');
+  if (!auth) throw new Error(SERVICE_UNAVAILABLE_MSG);
   await signInWithEmailAndPassword(auth, email, password);
 }
 
 export async function signUpWithEmail(email: string, password: string, fullName: string) {
-  if (!auth) throw new Error('Chưa cấu hình Firebase.');
+  if (!auth) throw new Error(SERVICE_UNAVAILABLE_MSG);
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   if (fullName.trim()) {
     await updateProfile(cred.user, { displayName: fullName.trim() });

@@ -1,11 +1,34 @@
 import { createSignal, Show } from 'solid-js';
 import { X, Mail, Lock, User as UserIcon } from 'lucide-solid';
 import { signInWithEmail, signUpWithEmail, signInWithGoogle } from '../store/authStore';
-import { isFirebaseConfigured } from '../lib/firebase';
 
 interface Props {
   open: boolean;
   onClose: () => void;
+}
+
+function getFriendlyError(err: unknown): string {
+  const code = (err as { code?: string })?.code;
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Email hoặc mật khẩu chưa chính xác.';
+    case 'auth/email-already-in-use':
+      return 'Email này đã được đăng ký. Vui lòng chuyển sang đăng nhập.';
+    case 'auth/invalid-email':
+      return 'Địa chỉ email không hợp lệ.';
+    case 'auth/weak-password':
+      return 'Mật khẩu quá yếu. Vui lòng nhập tối thiểu 6 ký tự.';
+    case 'auth/too-many-requests':
+      return 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.';
+    case 'auth/network-request-failed':
+      return 'Không thể kết nối mạng. Vui lòng kiểm tra kết nối của bạn.';
+    case 'auth/popup-closed-by-user':
+      return 'Bạn đã đóng cửa sổ đăng nhập Google.';
+    default:
+      return 'Đăng nhập chưa thành công. Vui lòng thử lại sau.';
+  }
 }
 
 export default function AuthModal(props: Props) {
@@ -28,7 +51,7 @@ export default function AuthModal(props: Props) {
       }
       props.onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Có lỗi xảy ra, vui lòng thử lại.');
+      setError(getFriendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -40,46 +63,38 @@ export default function AuthModal(props: Props) {
       await signInWithGoogle();
       props.onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Không thể đăng nhập bằng Google.');
+      setError(getFriendlyError(err));
     }
   };
 
   return (
     <Show when={props.open}>
       <div
-        class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-blue-950/45 backdrop-blur-sm flex items-center justify-center p-4"
         onClick={props.onClose}
       >
         <div
-          class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative"
+          class="bg-white border border-blue-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             onClick={props.onClose}
-            class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
           >
             <X class="w-5 h-5" />
           </button>
 
           <h2 class="text-xl font-bold text-slate-900">
-            {mode() === 'login' ? 'Đăng nhập tài khoản' : 'Tạo tài khoản mới'}
+            {mode() === 'login' ? 'Đăng nhập Mặc Hà Audio' : 'Tạo tài khoản mới'}
           </h2>
           <p class="text-sm text-slate-500 mt-1">
-            Đồng bộ lịch sử nghe truyện trên mọi thiết bị của bạn.
+            Lưu và tiếp tục nghe truyện yêu thích trên mọi thiết bị của bạn.
           </p>
-
-          <Show when={!isFirebaseConfigured}>
-            <div class="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-              Chưa cấu hình biến môi trường Firebase (<code>VITE_FIREBASE_API_KEY</code>,{' '}
-              <code>VITE_FIREBASE_AUTH_DOMAIN</code>, <code>VITE_FIREBASE_PROJECT_ID</code>,{' '}
-              <code>VITE_FIREBASE_APP_ID</code>) trên Cloudflare Pages.
-            </div>
-          </Show>
 
           <button
             type="button"
             onClick={handleGoogle}
-            class="mt-5 w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 transition cursor-pointer shadow-sm"
+            class="mt-5 w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-blue-50/60 text-sm font-medium text-slate-700 transition cursor-pointer shadow-sm"
           >
             <svg class="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -122,7 +137,7 @@ export default function AuthModal(props: Props) {
                     required
                     value={fullName()}
                     onInput={(e) => setFullName(e.currentTarget.value)}
-                    placeholder="Nguyễn Văn A"
+                    placeholder="Nhập tên của bạn"
                     class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
@@ -138,7 +153,7 @@ export default function AuthModal(props: Props) {
                   required
                   value={email()}
                   onInput={(e) => setEmail(e.currentTarget.value)}
-                  placeholder="ban@example.com"
+                  placeholder="Nhập địa chỉ email"
                   class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
