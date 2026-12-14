@@ -1,0 +1,57 @@
+import { createSignal } from 'solid-js';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  signOut as firebaseSignOut,
+  type User,
+} from 'firebase/auth';
+import { auth, googleProvider } from '../lib/firebase';
+import { setActiveUserId, loadCloudHistory } from './playerStore';
+
+const [user, setUser] = createSignal<User | null>(null);
+const [authLoading, setAuthLoading] = createSignal(true);
+
+export function initAuth() {
+  if (!auth) {
+    setAuthLoading(false);
+    return;
+  }
+
+  onAuthStateChanged(auth, (u) => {
+    setUser(u);
+    setActiveUserId(u?.uid ?? null);
+    if (u) loadCloudHistory(u.uid);
+    setAuthLoading(false);
+  });
+}
+
+export async function signInWithGoogle() {
+  if (!auth) throw new Error('Chưa cấu hình Firebase.');
+  await signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  if (!auth) throw new Error('Chưa cấu hình Firebase.');
+  await signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function signUpWithEmail(email: string, password: string, fullName: string) {
+  if (!auth) throw new Error('Chưa cấu hình Firebase.');
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  if (fullName.trim()) {
+    await updateProfile(cred.user, { displayName: fullName.trim() });
+    setUser({ ...cred.user, displayName: fullName.trim() } as User);
+  }
+}
+
+export async function signOut() {
+  if (!auth) return;
+  await firebaseSignOut(auth);
+  setUser(null);
+  setActiveUserId(null);
+}
+
+export { user, authLoading };
