@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from 'solid-js';
 import { X, Play, Trash2, History } from 'lucide-solid';
-import { STORIES, Story } from '../data/stories';
+import { Story } from '../data/stories';
+import { stories } from '../store/storyStore';
 import {
   progressMap,
   playChapter,
@@ -25,7 +26,7 @@ export default function HistoryModal(props: Props) {
     return Object.values(progressMap)
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map((prog) => {
-        const story = STORIES.find((s) => s.id === prog.storyId);
+        const story = stories().find((s) => s.id === prog.storyId);
         const chapter = story?.chapters.find((c) => c.id === prog.chapterId);
         return story && chapter ? { story, chapter, prog } : null;
       })
