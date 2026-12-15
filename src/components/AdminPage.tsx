@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, createEffect, For, Show } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   Sparkles,
   Search,
   Database,
+  Megaphone,
 } from 'lucide-solid';
 import { GENRES, Story, Chapter } from '../data/stories';
 import {
@@ -22,6 +23,7 @@ import {
   deleteStoryFromCloud,
   seedSampleStoriesToCloud,
 } from '../store/storyStore';
+import { adConfig, saveAdConfig } from '../store/adStore';
 import { user } from '../store/authStore';
 
 interface Props {
@@ -46,7 +48,22 @@ export default function AdminPage(props: Props) {
   const [editingOpen, setEditingOpen] = createSignal(false);
   const [isNew, setIsNew] = createSignal(true);
   const [saving, setSaving] = createSignal(false);
+  const [savingAd, setSavingAd] = createSignal(false);
   const [toast, setToast] = createSignal('');
+
+  // State cấu hình quảng cáo
+  const [adEnabled, setAdEnabled] = createSignal(adConfig().enabled);
+  const [adTitle, setAdTitle] = createSignal(adConfig().title);
+  const [adDesc, setAdDesc] = createSignal(adConfig().description);
+  const [adUrlsText, setAdUrlsText] = createSignal(adConfig().urls.join('\n'));
+
+  createEffect(() => {
+    const cfg = adConfig();
+    setAdEnabled(cfg.enabled);
+    setAdTitle(cfg.title);
+    setAdDesc(cfg.description);
+    setAdUrlsText(cfg.urls.join('\n'));
+  });
 
   // State form truyện
   const [storyId, setStoryId] = createSignal('');
@@ -66,6 +83,29 @@ export default function AdminPage(props: Props) {
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(''), 3500);
+  };
+
+  const handleSaveAds = async (e: Event) => {
+    e.preventDefault();
+    setSavingAd(true);
+    try {
+      const urls = adUrlsText()
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      await saveAdConfig({
+        enabled: adEnabled(),
+        urls,
+        title: adTitle(),
+        description: adDesc(),
+      });
+      showToast('Đã lưu cài đặt quảng cáo!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Không thể lưu cài đặt quảng cáo.');
+    } finally {
+      setSavingAd(false);
+    }
   };
 
   const openCreateForm = () => {
@@ -217,7 +257,6 @@ export default function AdminPage(props: Props) {
 
   return (
     <div class="min-h-screen bg-gradient-to-b from-lime-100/75 via-lime-50 to-green-50/70 text-slate-900 pb-20">
-      {/* Header Admin */}
       <header class="sticky top-0 z-30 bg-lime-200/90 backdrop-blur-xl border-b border-lime-300 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
@@ -231,7 +270,7 @@ export default function AdminPage(props: Props) {
               <h1 class="text-base sm:text-lg font-black text-lime-950 leading-none">
                 Quản Trị Mặc Hà Audio
               </h1>
-              <p class="text-[11px] text-lime-800 mt-0.5">Quản lý kho truyện & tập âm thanh</p>
+              <p class="text-[11px] text-lime-800 mt-0.5">Quản lý kho truyện & quảng cáo</p>
             </div>
           </div>
 
@@ -246,15 +285,13 @@ export default function AdminPage(props: Props) {
         </div>
       </header>
 
-      {/* Thông báo lưu thành công */}
       <Show when={toast()}>
         <div class="fixed top-20 right-4 z-50 bg-lime-900 text-white px-4 py-2.5 rounded-2xl shadow-xl text-sm font-semibold flex items-center gap-2">
           <CheckCircle2 class="w-4 h-4 text-lime-400" /> {toast()}
         </div>
       </Show>
 
-      <main class="max-w-7xl mx-auto px-4 pt-6">
-        {/* Kiểm tra quyền truy cập */}
+      <main class="max-w-7xl mx-auto px-4 pt-6 space-y-6">
         <Show
           when={props.isAdmin}
           fallback={
@@ -285,7 +322,7 @@ export default function AdminPage(props: Props) {
           }
         >
           {/* Thống kê tổng quan */}
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div class="bg-white/95 border border-lime-200 rounded-2xl p-4 shadow-xs">
               <p class="text-xs font-bold text-slate-500 flex items-center gap-1.5">
                 <BookOpen class="w-4 h-4 text-lime-600" /> Tổng số truyện
@@ -316,9 +353,90 @@ export default function AdminPage(props: Props) {
             </div>
           </div>
 
-          {/* Cảnh báo nếu đang hiển thị dữ liệu mẫu chưa nạp lên Firestore */}
+          {/* CÀI ĐẶT LINK QUẢNG CÁO KHI MỞ TẬP */}
+          <form
+            onSubmit={handleSaveAds}
+            class="bg-white/95 border border-lime-200 rounded-3xl p-5 sm:p-6 shadow-md shadow-lime-900/5 space-y-4"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-extrabold text-lime-950 flex items-center gap-2">
+                  <Megaphone class="w-5 h-5 text-lime-600" /> Cài Đặt Quảng Cáo Mở Tập
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Người nghe cần nhấn vào liên kết tài trợ và quay lại trang để mở khóa mỗi tập.
+                </p>
+              </div>
+
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3.5 py-2 rounded-full bg-lime-100/80 border border-lime-300">
+                <input
+                  type="checkbox"
+                  checked={adEnabled()}
+                  onChange={(e) => setAdEnabled(e.currentTarget.checked)}
+                  class="w-4 h-4 accent-lime-600 rounded"
+                />
+                <span class="text-xs font-extrabold text-lime-950">
+                  {adEnabled() ? 'Đang bật quảng cáo' : 'Đang tắt quảng cáo'}
+                </span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">
+                    Tiêu đề bảng thông báo
+                  </label>
+                  <input
+                    type="text"
+                    value={adTitle()}
+                    onInput={(e) => setAdTitle(e.currentTarget.value)}
+                    placeholder="Mở khóa tập truyện"
+                    class="w-full px-3.5 py-2 rounded-xl bg-lime-50/50 border border-lime-200 text-sm focus:outline-none focus:border-lime-600"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">
+                    Lời nhắn hướng dẫn người nghe
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={adDesc()}
+                    onInput={(e) => setAdDesc(e.currentTarget.value)}
+                    placeholder="Nhấn vào liên kết tài trợ bên dưới, sau đó quay lại trang này..."
+                    class="w-full px-3.5 py-2 rounded-xl bg-lime-50/50 border border-lime-200 text-sm focus:outline-none focus:border-lime-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">
+                  Danh sách link quảng cáo (mỗi dòng 1 link — tự động xoay vòng)
+                </label>
+                <textarea
+                  rows={4}
+                  value={adUrlsText()}
+                  onInput={(e) => setAdUrlsText(e.currentTarget.value)}
+                  placeholder={'https://link-quang-cao-1.com\nhttps://link-quang-cao-2.com'}
+                  class="w-full px-3.5 py-2 rounded-xl bg-lime-50/50 border border-lime-200 text-sm focus:outline-none focus:border-lime-600"
+                />
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingAd()}
+                class="px-5 py-2 rounded-xl bg-lime-600 hover:bg-lime-700 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Save class="w-4 h-4" />
+                {savingAd() ? 'Đang lưu...' : 'Lưu cài đặt quảng cáo'}
+              </button>
+            </div>
+          </form>
+
           <Show when={!usingCloudStories()}>
-            <div class="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
               <p class="text-xs sm:text-sm text-amber-900 font-medium">
                 Kho truyện hiện đang dùng dữ liệu mặc định. Bạn có thể bấm nút bên cạnh để nạp sẵn{' '}
                 <strong>{stories().length} truyện</strong> lên hệ thống để chỉnh sửa trực tiếp.
@@ -333,7 +451,7 @@ export default function AdminPage(props: Props) {
             </div>
           </Show>
 
-          {/* Thanh tìm kiếm trong Admin */}
+          {/* Danh sách truyện */}
           <div class="bg-white/95 border border-lime-200 rounded-3xl p-4 sm:p-6 shadow-md shadow-lime-900/5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <h2 class="text-base font-extrabold text-lime-950">
@@ -435,7 +553,7 @@ export default function AdminPage(props: Props) {
         </Show>
       </main>
 
-      {/* MODAL THÊM / SỬA TRUYỆN & DANH SÁCH CHƯƠNG */}
+      {/* MODAL THÊM / SỬA TRUYỆN */}
       <Show when={editingOpen()}>
         <div
           class="fixed inset-0 z-50 bg-lime-950/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
@@ -460,7 +578,6 @@ export default function AdminPage(props: Props) {
             </div>
 
             <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5 bg-lime-50/40">
-              {/* Thông tin cơ bản */}
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
                   <label class="block text-xs font-bold text-slate-700 mb-1">Tên truyện *</label>

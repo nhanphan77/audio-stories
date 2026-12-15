@@ -18,6 +18,7 @@ import {
 } from 'lucide-solid';
 import { GENRES, Story } from './data/stories';
 import { stories, fetchStories } from './store/storyStore';
+import { fetchAdConfig } from './store/adStore';
 import { progressMap, playChapter } from './store/playerStore';
 import { user, initAuth, signOut } from './store/authStore';
 import AudioPlayer from './components/AudioPlayer';
@@ -25,6 +26,7 @@ import StoryModal from './components/StoryModal';
 import AuthModal from './components/AuthModal';
 import HistoryModal from './components/HistoryModal';
 import AdminPage from './components/AdminPage';
+import AdGateModal from './components/AdGateModal';
 
 const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)
   ?.trim()
@@ -61,6 +63,7 @@ export default function App() {
   onMount(() => {
     initAuth();
     fetchStories();
+    fetchAdConfig();
 
     const onPopState = () => setRoute(window.location.pathname);
     window.addEventListener('popstate', onPopState);
@@ -133,7 +136,6 @@ export default function App() {
         }
       >
         <div class="min-h-screen bg-gradient-to-b from-lime-100/75 via-lime-50 to-green-50/70 text-slate-900 pb-36">
-          {/* Navbar */}
           <header class="sticky top-0 z-30 bg-lime-200/80 backdrop-blur-xl border-b border-lime-300/80 shadow-sm">
             <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <button
@@ -169,7 +171,6 @@ export default function App() {
               </div>
 
               <div class="flex items-center gap-2 order-2 sm:order-3">
-                {/* Nút Quản trị chỉ hiện cho tài khoản Admin */}
                 <Show when={isAdmin()}>
                   <button
                     onClick={() => navigate('/admin')}
@@ -220,7 +221,6 @@ export default function App() {
           </header>
 
           <main class="max-w-7xl mx-auto px-4 pt-5 space-y-8">
-            {/* HERO SPOTLIGHT CAROUSEL */}
             <Show when={!search().trim() && selectedGenre() === 'Tất cả' && currentHero()}>
               <section class="relative rounded-3xl overflow-hidden border border-lime-300/90 shadow-xl shadow-lime-900/10 bg-lime-950 min-h-[320px] sm:min-h-[370px] flex items-center">
                 <img
@@ -330,7 +330,6 @@ export default function App() {
               </section>
             </Show>
 
-            {/* TIẾP TỤC NGHE */}
             <Show when={continueListening().length > 0}>
               <section>
                 <div class="flex items-center justify-between mb-3.5">
@@ -392,7 +391,6 @@ export default function App() {
               </section>
             </Show>
 
-            {/* BỐ CỤC 2 CỘT */}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
               <div class="lg:col-span-8 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -506,7 +504,6 @@ export default function App() {
                 </Show>
               </div>
 
-              {/* CỘT PHẢI: Bảng Xếp Hạng */}
               <aside class="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
                 <div class="bg-white/90 backdrop-blur-sm border border-lime-200/90 rounded-3xl p-5 shadow-md shadow-lime-900/5">
                   <div class="flex items-center justify-between gap-2 mb-4">
@@ -607,11 +604,15 @@ export default function App() {
 
           <StoryModal story={activeStory()} onClose={() => setActiveStory(null)} />
           <AuthModal open={authOpen()} onClose={() => setAuthOpen(false)} />
-          <HistoryModal open={historyOpen()} onClose={() => setHistoryOpen(false)} />
+          <HistoryModal
+            open={historyOpen()}
+            onClose={() => setHistoryOpen(false)}
+            onOpenAuth={() => setAuthOpen(true)}
+          />
         </div>
       </Show>
 
-      {/* Trình phát luôn chạy xuyên suốt dù chuyển trang */}
+      <AdGateModal />
       <AudioPlayer />
     </>
   );

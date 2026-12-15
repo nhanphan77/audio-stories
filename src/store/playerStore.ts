@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { Story, Chapter } from '../data/stories';
 import { db } from '../lib/firebase';
+import { isAdGateEnabled } from './adStore';
 
 export interface SavedProgress {
   storyId: string;
@@ -19,30 +20,21 @@ export interface SavedProgress {
   updatedAt: number;
 }
 
-const STORAGE_KEY = 'deiu_audio_progress_v2';
-
-function loadLocalProgress(): Record<string, SavedProgress> {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function saveLocalProgress(data: Record<string, SavedProgress>) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {}
+export interface PendingPlayback {
+  story: Story;
+  chapter: Chapter;
+  startTime?: number;
 }
 
 const [currentStory, setCurrentStory] = createSignal<Story | null>(null);
 const [currentChapter, setCurrentChapter] = createSignal<Chapter | null>(null);
+const [pendingPlayback, setPendingPlayback] = createSignal<PendingPlayback | null>(null);
 const [isPlaying, setIsPlaying] = createSignal(false);
 const [currentTime, setCurrentTime] = createSignal(0);
 const [duration, setDuration] = createSignal(0);
 const [playbackRate, setPlaybackRate] = createSignal(1);
 const [sleepTimerMinutes, setSleepTimerMinutes] = createSignal<number | null>(null);
-const [progressMap, setProgressMap] = createStore<Record<string, SavedProgress>>(loadLocalProgress());
+const [progressMap, setProgressMap] = createStore<Record<string, SavedProgress>>({});
 
 let audioEl: HTMLAudioElement | null = null;
 let sleepTimeout: number | undefined;
@@ -50,26 +42,27 @@ let activeUserId: string | null = null;
 
 export function setActiveUserId(uid: string | null) {
   activeUserId = uid;
+  if (!uid) {
+    setProgressMap(reconcile({}));
+  }
 }
 
 export async function loadCloudHistory(userId: string) {
-  if (!db) return;
+  if (!db || !userId) return;
   try {
     const snap = await getDocs(collection(db, 'users', userId, 'listening_history'));
-    const merged: Record<string, SavedProgress> = { ...loadLocalProgress() };
+    const cloudData: Record<string, SavedProgress> = {};
 
     snap.forEach((docSnap) => {
       const row = docSnap.data() as SavedProgress;
-      const local = merged[row.storyId];
-      if (!local || row.updatedAt >= local.updatedAt) {
-        merged[row.storyId] = row;
+      if (row?.storyId) {
+        cloudData[row.storyId] = row;
       }
     });
 
-    setProgressMap(reconcile(merged));
-    saveLocalProgress(merged);
+    setProgressMap(reconcile(cloudData));
   } catch (err) {
-    console.error('Lỗi tải lịch sử từ Firestore:', err);
+    console.error('Lỗi tải lịch sử nghe:', err);
   }
 }
 
@@ -77,12 +70,12 @@ export function registerAudioElement(el: HTMLAudioElement) {
   audioEl = el;
 }
 
-export function playChapter(story: Story, chapter: Chapter, startTime?: number) {
+function executePlayChapter(story: Story, chapter: Chapter, startTime?: number) {
   setCurrentStory(story);
   setCurrentChapter(chapter);
 
   if (!audioEl) return;
-  const saved = progressMap[story.id];
+  const saved = activeUserId ? progressMap[story.id] : undefined;
   const resumeAt =
     startTime !== undefined
       ? startTime
@@ -96,7 +89,9 @@ export function playChapter(story: Story, chapter: Chapter, startTime?: number) 
   audioEl.play().catch(() => {});
   setIsPlaying(true);
 
-  saveCurrentProgress(resumeAt);
+  if (activeUserId) {
+    saveCurrentProgress(resumeAt);
+  }
 
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -109,6 +104,30 @@ export function playChapter(story: Story, chapter: Chapter, startTime?: number) 
     navigator.mediaSession.setActionHandler('previoustrack', () => playPrevChapter());
     navigator.mediaSession.setActionHandler('nexttrack', () => playNextChapter());
   }
+}
+
+export function playChapter(story: Story, chapter: Chapter, startTime?: number) {
+  if (isAdGateEnabled()) {
+    if (audioEl && !audioEl.paused) {
+      audioEl.pause();
+      setIsPlaying(false);
+    }
+    setPendingPlayback({ story, chapter, startTime });
+    return;
+  }
+
+  executePlayChapter(story, chapter, startTime);
+}
+
+export function confirmAdAndPlay() {
+  const pending = pendingPlayback();
+  if (!pending) return;
+  setPendingPlayback(null);
+  executePlayChapter(pending.story, pending.chapter, pending.startTime);
+}
+
+export function cancelPendingPlayback() {
+  setPendingPlayback(null);
 }
 
 export function togglePlay() {
@@ -153,6 +172,8 @@ export function setSleepTimer(minutes: number | null) {
 }
 
 export function saveCurrentProgress(time: number) {
+  if (!db || !activeUserId) return;
+
   const story = currentStory();
   const chapter = currentChapter();
   if (!story || !chapter) return;
@@ -166,34 +187,28 @@ export function saveCurrentProgress(time: number) {
   };
 
   setProgressMap(story.id, entry);
-  saveLocalProgress(progressMap);
-
-  if (db && activeUserId) {
-    setDoc(doc(db, 'users', activeUserId, 'listening_history', story.id), entry).catch(() => {});
-  }
+  setDoc(doc(db, 'users', activeUserId, 'listening_history', story.id), entry).catch(() => {});
 }
 
 export async function removeHistoryItem(storyId: string) {
+  if (!db || !activeUserId) return;
+
   const next = { ...progressMap };
   delete next[storyId];
   setProgressMap(reconcile(next));
-  saveLocalProgress(next);
 
-  if (db && activeUserId) {
-    await deleteDoc(doc(db, 'users', activeUserId, 'listening_history', storyId)).catch(() => {});
-  }
+  await deleteDoc(doc(db, 'users', activeUserId, 'listening_history', storyId)).catch(() => {});
 }
 
 export async function clearAllHistory() {
-  setProgressMap(reconcile({}));
-  saveLocalProgress({});
+  if (!db || !activeUserId) return;
 
-  if (db && activeUserId) {
-    const snap = await getDocs(collection(db, 'users', activeUserId, 'listening_history'));
-    const batch = writeBatch(db);
-    snap.forEach((d) => batch.delete(d.ref));
-    await batch.commit().catch(() => {});
-  }
+  setProgressMap(reconcile({}));
+
+  const snap = await getDocs(collection(db, 'users', activeUserId, 'listening_history'));
+  const batch = writeBatch(db);
+  snap.forEach((d) => batch.delete(d.ref));
+  await batch.commit().catch(() => {});
 }
 
 export function playNextChapter() {
@@ -219,6 +234,7 @@ export function playPrevChapter() {
 export {
   currentStory,
   currentChapter,
+  pendingPlayback,
   isPlaying,
   setIsPlaying,
   currentTime,
