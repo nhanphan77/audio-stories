@@ -14,6 +14,7 @@ import {
   Search,
   Database,
   Megaphone,
+  ExternalLink,
 } from 'lucide-solid';
 import { GENRES, Story, Chapter } from '../data/stories';
 import {
@@ -43,6 +44,32 @@ function slugifyVietnamese(str: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
+function formatDurationSeconds(rawLength?: string | number): string {
+  const sec = Number(rawLength);
+  if (!Number.isFinite(sec) || sec <= 0) return '20:00';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  if (h > 0) {
+    return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  }
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+function buildChapterTitle(num: number, rawTitle?: string, fileName?: string): string {
+  if (rawTitle && rawTitle.trim() && !rawTitle.toLowerCase().endsWith('.mp3')) {
+    return `Chương ${num}: ${rawTitle.trim()}`;
+  }
+  if (fileName) {
+    const base = fileName.split('/').pop()?.replace(/\.mp3$/i, '') || '';
+    const cleaned = base.replace(/^[\d\s._-]+/, '').replace(/[-_]+/g, ' ').trim();
+    if (cleaned) {
+      return `Chương ${num}: ${cleaned.charAt(0).toUpperCase()}${cleaned.slice(1)}`;
+    }
+  }
+  return `Chương ${num}`;
+}
+
 export default function AdminPage(props: Props) {
   const [search, setSearch] = createSignal('');
   const [editingOpen, setEditingOpen] = createSignal(false);
@@ -50,6 +77,11 @@ export default function AdminPage(props: Props) {
   const [saving, setSaving] = createSignal(false);
   const [savingAd, setSavingAd] = createSignal(false);
   const [toast, setToast] = createSignal('');
+
+  // State nhập nhanh từ Internet Archive
+  const [bulkInput, setBulkInput] = createSignal('');
+  const [importingBulk, setImportingBulk] = createSignal(false);
+  const [bulkError, setBulkError] = createSignal('');
 
   // State cấu hình quảng cáo
   const [adEnabled, setAdEnabled] = createSignal(adConfig().enabled);
@@ -122,6 +154,8 @@ export default function AdminPage(props: Props) {
     setFeatured(false);
     setCover('');
     setDescription('');
+    setBulkInput('');
+    setBulkError('');
     setChapters(
       reconcile([
         {
@@ -150,8 +184,110 @@ export default function AdminPage(props: Props) {
     setFeatured(Boolean(story.featured));
     setCover(story.cover);
     setDescription(story.description);
+    setBulkInput('');
+    setBulkError('');
     setChapters(reconcile(story.chapters.map((c) => ({ ...c }))));
     setEditingOpen(true);
+  };
+
+  const handleBulkImport = async () => {
+    const raw = bulkInput().trim();
+    if (!raw) return;
+
+    setBulkError('');
+    setImportingBulk(true);
+
+    try {
+      const hasOnlyPlaceholder =
+        chapters.length === 1 && !chapters[0].audioUrl.trim();
+      const baseChapters = hasOnlyPlaceholder ? [] : chapters.map((c) => ({ ...c }));
+      const startNum = baseChapters.length + 1;
+
+      // Trường hợp 1: Dán link trang Internet Archive (https://archive.org/details/...)
+      const detailsMatch = raw.match(/archive\.org\/details\/([^/?#\s]+)/i);
+      if (detailsMatch) {
+        const identifier = decodeURIComponent(detailsMatch[1]);
+        const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
+        if (!res.ok) {
+          throw new Error('Không tìm thấy bộ truyện này trên Internet Archive.');
+        }
+
+        const data = (await res.json()) as {
+          files?: {
+            name: string;
+            source?: string;
+            length?: string;
+            title?: string;
+          }[];
+        };
+
+        const allMp3 = (data.files || []).filter((f) =>
+          f.name?.toLowerCase().endsWith('.mp3')
+        );
+        const originals = allMp3.filter((f) => f.source === 'original');
+        const targetFiles = (originals.length > 0 ? originals : allMp3).sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+        );
+
+        if (targetFiles.length === 0) {
+          throw new Error('Mục Internet Archive này chưa có file .mp3 nào.');
+        }
+
+        const imported: Chapter[] = targetFiles.map((file, idx) => {
+          const num = startNum + idx;
+          const encodedPath = file.name
+            .split('/')
+            .map((part) => encodeURIComponent(part))
+            .join('/');
+          return {
+            id: `ch-${Date.now()}-${num}`,
+            number: num,
+            title: buildChapterTitle(num, file.title, file.name),
+            duration: formatDurationSeconds(file.length),
+            audioUrl: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodedPath}`,
+          };
+        });
+
+        setChapters(reconcile([...baseChapters, ...imported]));
+        setBulkInput('');
+        showToast(`Đã tự động thêm ${imported.length} tập từ Internet Archive!`);
+        return;
+      }
+
+      // Trường hợp 2: Dán danh sách nhiều link .mp3 (mỗi dòng 1 link)
+      const lines = raw
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith('http'));
+
+      if (lines.length === 0) {
+        throw new Error(
+          'Vui lòng dán link trang Internet Archive (archive.org/details/...) hoặc danh sách link .mp3 hợp lệ.'
+        );
+      }
+
+      const importedFromLines: Chapter[] = lines.map((url, idx) => {
+        const num = startNum + idx;
+        const decodedFileName = decodeURIComponent(url.split('/').pop() || '');
+        return {
+          id: `ch-${Date.now()}-${num}`,
+          number: num,
+          title: buildChapterTitle(num, undefined, decodedFileName),
+          duration: '20:00',
+          audioUrl: url,
+        };
+      });
+
+      setChapters(reconcile([...baseChapters, ...importedFromLines]));
+      setBulkInput('');
+      showToast(`Đã thêm ${importedFromLines.length} tập từ danh sách liên kết!`);
+    } catch (err) {
+      setBulkError(
+        err instanceof Error ? err.message : 'Không thể lấy danh sách tập. Vui lòng thử lại.'
+      );
+    } finally {
+      setImportingBulk(false);
+    }
   };
 
   const addChapterRow = () => {
@@ -719,6 +855,43 @@ export default function AdminPage(props: Props) {
                 </div>
               </div>
 
+              {/* NHẬP HÀNG LOẠT TẬP TỪ INTERNET ARCHIVE */}
+              <div class="p-4 rounded-2xl bg-lime-100/80 border border-lime-300 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-xs font-extrabold text-lime-950">
+                    Nhập nhanh nhiều tập từ Internet Archive
+                  </label>
+                  <a
+                    href="https://archive.org/upload"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-[11px] font-bold text-lime-800 hover:underline inline-flex items-center gap-1"
+                  >
+                    Mở trang tải file lên Archive <ExternalLink class="w-3 h-3" />
+                  </a>
+                </div>
+                <textarea
+                  rows={2}
+                  value={bulkInput()}
+                  onInput={(e) => setBulkInput(e.currentTarget.value)}
+                  placeholder="Dán link trang bộ truyện trên Internet Archive (ví dụ: https://archive.org/details/ten-truyen) hoặc dán nhiều link .mp3 (mỗi dòng 1 link)..."
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-lime-300 text-xs focus:outline-none focus:border-lime-600"
+                />
+                <Show when={bulkError()}>
+                  <p class="text-xs text-red-600 font-medium">{bulkError()}</p>
+                </Show>
+                <div class="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={importingBulk() || !bulkInput().trim()}
+                    onClick={handleBulkImport}
+                    class="px-3.5 py-1.5 rounded-xl bg-lime-700 hover:bg-lime-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition"
+                  >
+                    {importingBulk() ? 'Đang lấy danh sách tập...' : 'Lấy danh sách tập tự động'}
+                  </button>
+                </div>
+              </div>
+
               {/* Quản lý danh sách tập / chương */}
               <div class="pt-3 border-t border-lime-200">
                 <div class="flex items-center justify-between mb-3">
@@ -730,7 +903,7 @@ export default function AdminPage(props: Props) {
                     onClick={addChapterRow}
                     class="px-3 py-1.5 rounded-xl bg-lime-600 hover:bg-lime-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus class="w-3.5 h-3.5" /> Thêm tập mới
+                    <Plus class="w-3.5 h-3.5" /> Thêm 1 tập
                   </button>
                 </div>
 
